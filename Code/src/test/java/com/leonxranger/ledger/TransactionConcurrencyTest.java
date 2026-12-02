@@ -80,6 +80,7 @@ public class TransactionConcurrencyTest {
 
 
 				for (int i = 0; i < NumberOfThreads; i++) {
+					String idempKey = "Idempotency-key" + i;
 
 					executorService.submit(() -> {
 						readyLatch.countDown();
@@ -96,7 +97,7 @@ public class TransactionConcurrencyTest {
 						TransactionRequest transactionRequest = new TransactionRequest();
 						transactionRequest.setItemlist(List.of(debitItem,creditItem));
 
-						transactionService.recordTransaction(transactionRequest);
+						transactionService.recordTransaction(transactionRequest , idempKey );
 						SuccessfulTransactions.incrementAndGet();
 
 						} catch (Exception e) {
