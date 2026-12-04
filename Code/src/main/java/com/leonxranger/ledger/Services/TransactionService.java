@@ -1,12 +1,14 @@
 package com.leonxranger.ledger.Services;
 
+import com.leonxranger.ledger.Exceptions.IdempotencyKeyReuse;
 import com.leonxranger.ledger.Repository.AccountRepository;
-import com.leonxranger.ledger.Repository.ReportRepository;
+import com.leonxranger.ledger.Repository.IdempotencyRepository;
 import com.leonxranger.ledger.Repository.TransactionRepository;
 import com.leonxranger.ledger.dto.Response_DTO.TransactionItemResponse;
 import com.leonxranger.ledger.dto.Response_DTO.TransactionResponse;
 import com.leonxranger.ledger.dto.TransactionRequest;
 import com.leonxranger.ledger.entity.Accounts;
+import com.leonxranger.ledger.entity.Idempotency;
 import com.leonxranger.ledger.entity.TransactionItem;
 import com.leonxranger.ledger.entity.Transactions;
 import jakarta.transaction.Transactional;
@@ -14,8 +16,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
+
+//todo: error check for
 
 @Service
 public class TransactionService {
@@ -24,14 +27,17 @@ public class TransactionService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final BalancedServiceCache balancedServiceCache;
+    private final IdempotencyRepository idempotencyRepository;
 
     //constructor
       public TransactionService(AccountRepository accountRepository ,
                                 TransactionRepository transactionRepository
-                                ,BalancedServiceCache balancedServiceCache){
+                                ,BalancedServiceCache balancedServiceCache,
+                                IdempotencyRepository idempotencyRepository){
           this.accountRepository = accountRepository;
           this.transactionRepository = transactionRepository;
           this.balancedServiceCache = balancedServiceCache;
+          this.idempotencyRepository = idempotencyRepository;
       }
 
     private void ValidateTransaction(List<TransactionItem> items){
@@ -47,7 +53,21 @@ public class TransactionService {
     }
 
     @Transactional
-    public Transactions recordTransaction(TransactionRequest request){
+    public Transactions recordTransaction(TransactionRequest request ,
+                                          String IdempotencyKey){
+        String HashedRequest = SHA_Utility.generateHash(request);
+        if(idempotencyRepository.claim(IdempotencyKey , HashedRequest) == 0){
+
+            Idempotency prev_record = idempotencyRepository.findById(IdempotencyKey).orElseThrow();
+
+            if(prev_record.getRequest_hash().equals(HashedRequest)){
+                return transactionRepository.findById(prev_record.getTransaction_id()).orElseThrow();
+            }else{
+                throw new IdempotencyKeyReuse(IdempotencyKey);
+            }
+        }
+
+
         try{
             List<TransactionItem> items = new ArrayList<>();
             for(var dtoItem : request.getItemlist()){
@@ -79,6 +99,9 @@ public class TransactionService {
             newtransaction.setItems(items);
 
             Transactions savedTransaction = transactionRepository.save(newtransaction);
+            idempotencyRepository.attach(IdempotencyKey , savedTransaction.getId());
+
+
 
             for(TransactionItem item : savedTransaction.getItems()){
                 balancedServiceCache.clearCache(item.getAccount().getCode());

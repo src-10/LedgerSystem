@@ -33,16 +33,12 @@ public class Idempotencyfilter extends OncePerRequestFilter {
 
         String idempotencyKey =  request.getHeader("Idempotency-Key");
 
-        String redisKey = CachePrefix + idempotencyKey;
-
-        Boolean hasAcquired = redisTemplate.opsForValue().setIfAbsent(redisKey , "PROCESSING" ,TTL);
-
-        if(!hasAcquired){
-            response.sendError(HttpServletResponse.SC_CONFLICT,
-                    "Duplicate request: this Idempotency-Key was already used");
-
-            return;
-        }
+         if (idempotencyKey == null || idempotencyKey.isBlank()) {
+             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                     "Idempotency-Key header is required");
+             return;
+         }
+         
 
         filterChain.doFilter(request,response);
 

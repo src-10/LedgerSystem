@@ -78,7 +78,6 @@ The request lifecycle is intended to follow this general flow:
 
 The precise ordering of idempotency reservation, transaction execution, and result persistence depends on the implementation. These steps must be coordinated so that concurrent retries cannot execute the same operation twice.
 
-<img width="2752" height="1536" alt="WORKFLOW DIAGRAM" src="https://github.com/user-attachments/assets/8f21d0e5-ba81-4d24-9e62-6a86b0ccfd3e" />
 
 
 ## Prerequisites

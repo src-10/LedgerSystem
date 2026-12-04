@@ -19,12 +19,12 @@ public interface ReportRepository extends JpaRepository<TransactionItem,Long> {
     List<AccountBalanceProjection> getBalanceSheet(@Param("targetDate") LocalDateTime targetDate);
 
 
-    @Query(value = "SELECT a.code AS Account_Code, a.name as Account_Name,SUM(ti.amount) as Balance" +
+    @Query(value = "SELECT a.code AS Account_Code, a.name as Account_Name,SUM(ti.amount) as Balance " +
             "FROM transaction_items ti JOIN Transactions t ON ti.transaction_id = t.id "+
-            "JOIN accounts a on a.id = ti.account_id"+
-            "WHERE t.date >= :StartDate AND t.date <= :EndDate GROUP BY a.code,a.name",
+            "JOIN accounts a on a.id = ti.account_id "+
+            "WHERE t.date >= :StartDate AND t.date <= :EndDate GROUP BY a.code,a.name ",
     nativeQuery = true)
     //income statement sums amount strictly between a startdate and an end date
-    List<AccountBalanceProjection> getIncomeStatement(@Param("startDate") LocalDateTime StartDate,
+    List<AccountBalanceProjection> getIncomeStatement(@Param("StartDate") LocalDateTime StartDate,
                                                       @Param("EndDate")LocalDateTime EndDate);
 }
